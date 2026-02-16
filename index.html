@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>GAL MOD GAME</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #000; overflow: hidden; font-family: 'Arial'; }
+        canvas { display: block; margin: 0 auto; }
+        .hud {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: #fff;
+            font-size: 24px;
+            text-shadow: 0 0 10px #0f0;
+        }
+        .game-over {
+            position: absolute;
+            top: 40%;
+            width: 100%;
+            text-align: center;
+            color: #f00;
+            font-size: 48px;
+            text-shadow: 0 0 20px #f00;
+            display: none;
+        }
+        .restart-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 15px 30px;
+            font-size: 24px;
+            background: #00f;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 0 20px #00f;
+            display: none;
+        }
+        .car {
+            position: absolute;
+            width: 50px;
+            height: 100px;
+            background: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAA...') no-repeat center;
+            background-size: contain;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.8);
+            transform: rotate(0deg);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div class="hud">Score: <span id="score">0</span> | Level: <span id="level">1</span></div>
+    <div class="game-over" id="gameOver">Game Over!</div>
+    <button class="restart-btn" id="restartBtn">Restart</button>
+    <div class="car" id="car"></div>
+    
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const car = document.getElementById('car');
+        const scoreEl = document.getElementById('score');
+        const levelEl = document.getElementById('level');
+        const gameOverEl = document.getElementById('gameOver');
+        const restartBtn = document.getElementById('restartBtn');
+        
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        
+        let keys = {};
+        let roadWidth = width * 0.3;
+        let roadLeft = (width - roadWidth) / 2;
+        let roadRight = roadLeft + roadWidth;
+        let carX = roadLeft + roadWidth/2;
+        let carY = height - 150;
+        let carSpeed = 5;
+        let score = 0;
+        let level = 1;
+        let speed = 2;
+        let gameOver = false;
+        let roadSegments = [];
+        let segmentHeight = 20;
+        let segmentCount = height / segmentHeight * 2;
+        let roadOffset = 0;
+        let lightOffset = 0;
+        let lights = [];
+
+        window.addEventListener('resize', () => {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            roadWidth = width * 0.3;
+            roadLeft = (width - roadWidth) / 2;
+            roadRight = roadLeft + roadWidth;
+            carY = height - 150;
+        });
+
+        document.addEventListener('keydown', e => keys[e.key] = true);
+        document.addEventListener('keyup', e => keys[e.key] = false);
+
+        restartBtn.addEventListener('click', restartGame);
+
+        function initRoad() {
+            roadSegments = [];
+            for (let i = 0; i < segmentCount; i++) {
+                roadSegments.push({
+                    y: i * segmentHeight,
+                    width: roadWidth
+                });
+            }
+        }
+
+        function initLights() {
+            lights = [];
+            for (let i = 0; i < 100; i++) {
+                lights.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 5 + 2,
+                    speed: Math.random() * 0.5 + 0.5
+                });
+            }
+        }
+
+        function drawRoad() {
+            ctx.save();
+            ctx.translate(width/2, height/2);
+            ctx.strokeStyle = '#333';
+            for (let segment of roadSegments) {
+                let alpha = 1 - (segment.y + roadOffset) / height;
+                if (alpha <= 0) continue;
+                
+                ctx.beginPath();
+                ctx.moveTo(-roadWidth/2, -segment.y - roadOffset);
+                ctx.lineTo(roadWidth/2, -segment.y - roadOffset);
+                ctx.lineWidth = roadWidth * (1 - alpha * 0.8);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawLights() {
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+            for (let light of lights) {
+                light.y += light.speed;
+                if (light.y > height) light.y = 0;
+                
+                ctx.beginPath();
+                ctx.arc(light.x, light.y, light.size, 0, Math.PI*2);
+                ctx.fillStyle = `rgba(0, 255, 255, ${light.size/10})`;
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function updateCar() {
+            if (keys['ArrowLeft'] && carX > roadLeft + 10) {
+                carX -= carSpeed;
+            }
+            if (keys['ArrowRight'] && carX < roadRight - 60) {
+                carX += carSpeed;
+            }
+            
+            car.style.left = `${carX - 25}px`;
+            car.style.top = `${carY}px`;
+            
+            if (carX < roadLeft + 10 || carX > roadRight - 60) {
+                endGame();
+            }
+        }
+
+        function updateGame() {
+            if (gameOver) return;
+            
+            roadOffset += speed;
+            lightOffset += 0.5;
+            score++;
+            
+            if (score % 1000 === 0) {
+                level++;
+                speed += 0.5;
+                levelEl.textContent = level;
+            }
+            
+            scoreEl.textContent = score;
+            
+            if (roadOffset > segmentHeight) {
+                roadOffset = 0;
+            }
+            
+            drawRoad();
+            drawLights();
+            updateCar();
+            requestAnimationFrame(updateGame);
+        }
+
+        function endGame() {
+            gameOver = true;
+            gameOverEl.style.display = 'block';
+            restartBtn.style.display = 'block';
+            car.style.display = 'none';
+        }
+
+        function restartGame() {
+            gameOver = false;
+            score = 0;
+            level = 1;
+            speed = 2;
+            roadOffset = 0;
+            lightOffset = 0;
+            carX = roadLeft + roadWidth/2;
+            car.style.left = `${carX - 25}px`;
+            car.style.display = 'block';
+            gameOverEl.style.display = 'none';
+            restartBtn.style.display = 'none';
+            initRoad();
+            initLights();
+            updateGame();
+        }
+
+        initRoad();
+        initLights();
+        updateGame();
+    </script>
+</body>
+</html>
